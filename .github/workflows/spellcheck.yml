@@ -1,0 +1,37 @@
+name: Spell Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  spellcheck:
+    name: Check Spelling
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install cSpell
+        run: npm install -g cspell@latest
+
+      - name: Check spelling
+        run: |
+          # 使用配置文件检查拼写
+          cspell "**/*.{md,txt,bat,yml,yaml,js,json}" \
+            --gitignore \
+            --no-progress \
+            --show-context 10 \
+            --config cspell.config.yaml

@@ -1,0 +1,121 @@
+# cSpell Configuration
+# https://cspell.org/docs/configuration/
+
+version: "0.2"
+language: en,zh-CN
+enableFiletypes: [bat, yaml, yml, markdown, plaintext, javascript, json]
+ignorePaths:
+  - node_modules
+  - .git
+  - ".github/workflows/*.yml"  # workflow文件有专门的术语，单独处理
+  - release-artifacts
+  - "*.log"
+  - "*.lock"
+
+words:
+  # 项目特有术语
+  - 7z
+  - 7zip
+  - 7-Zip
+  - PPMd
+  - LZMA
+  - chcp
+  - CP936
+  - CRLF
+  - UTF8
+  - UTF-16
+  - GitHub
+  - GitHub Actions
+  - workflow
+  - workflows
+  - bat
+  - batfile
+  - filepath
+  - dirname
+  - basename
+  - subdir
+  - subdirectory
+  - roundtrip
+  - decompress
+  - decompression
+  - compress
+  - compression
+  - changelog
+  - changelogs
+  - dependabot
+  - labeler
+  - labelers
+  - spellcheck
+  - spellchecking
+  - commitlint
+  - commitmessage
+  - commitmessages
+  - nightly
+  - prerelease
+  - prereleases
+  - softprops
+  - mikepenz
+  - wagoid
+  - cspell
+  - cspellrc
+  - cspellignore
+  - actions
+  - checkout
+  - setup-node
+  - ubuntu-latest
+  - windows-latest
+  - macos-latest
+  - Rich
+  - Little-Tools-of-Rich
+  - 7z-compress-guideline
+  - SevenZip
+  - ms=on
+  - mtc=on
+  - mtm=on
+  - mta=on
+  - bb1
+  - bsp1
+  - mx=9
+  - mx=5
+  - mx=1
+  - md=32m
+  - md=16m
+  - mfb=128
+  - mmt=3
+  - setlocal
+  - set
+  - echo
+  - off
+  - pause
+  - goto
+  - if
+  - else
+  - for
+  - in
+  - do
+  - del
+  - rmdir
+  - mkdir
+  - copy
+  - move
+  - ren
+  - rename
+  - attrib
+  - cls
+  - title
+  - color
+  - prompt
+  - ver
+  - vol
+  - path
+  - set
+  - shift
+  - call
+  - exit
+
+flagWords: []
+ignoreWords: []
+dictionaries: []
+dictionaryDefinitions: []
+import: []
+overrideCommandLineFlags: true
