@@ -1,0 +1,44 @@
+# GitHub Labeler Configuration
+# 自动根据修改的文件路径为 PR 打标签
+
+# 批处理脚本文件
+bat-files:
+  - "*.bat"
+  - "**/*.bat"
+
+# GitHub Actions 工作流
+workflows:
+  - ".github/workflows/*.yml"
+  - ".github/workflows/*.yaml"
+
+# 文档文件
+docs:
+  - "*.md"
+  - "*.txt"
+  - "docs/**/*"
+  - "README*"
+
+# 配置文件
+config:
+  - ".github/**/*"
+  - ".gitignore"
+  - ".gitattributes"
+  - "dependabot.yml"
+  - "labeler.yml"
+
+# 测试相关
+test:
+  - "**/test*.yml"
+  - "**/test*.yaml"
+  - "**/*test*.bat"
+
+# 发布相关
+release:
+  - ".github/workflows/release.yml"
+
+# CI/CD 配置
+ci:
+  - ".github/workflows/ci.yml"
+  - ".github/workflows/nightly.yml"
+  - ".github/workflows/test.yml"
+  - ".github/workflows/test-matrix.yml"
