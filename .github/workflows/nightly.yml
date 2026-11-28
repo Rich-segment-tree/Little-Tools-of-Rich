@@ -1,0 +1,206 @@
+name: Nightly Tests
+
+on:
+  schedule:
+    - cron: '0 2 * * *'  # 每天凌晨 2 点 (UTC)
+  workflow_dispatch:  # 手动触发
+
+permissions:
+  contents: read
+
+jobs:
+  nightly-tests:
+    name: Nightly Test Suite
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install 7-Zip
+        run: choco install 7zip -y --no-progress
+        shell: pwsh
+
+      - name: Verify 7z.exe available
+        shell: pwsh
+        run: |
+          $7zPath = "C:\Program Files\7-Zip\7z.exe"
+          if (-not (Test-Path $7zPath)) {
+            Write-Error "7z.exe not found at $7zPath"
+            exit 1
+          }
+          & $7zPath | Out-Null
+          Write-Host "7-Zip version: $(& $7zPath i | Select-Object -First 1)"
+
+      - name: Create test files
+        shell: pwsh
+        run: |
+          $testDir = "C:\test-data"
+          if (Test-Path $testDir) { Remove-Item -Recurse -Force $testDir }
+          New-Item -ItemType Directory -Path $testDir | Out-Null
+          
+          # Text files for PPMd test
+          "This is a test file for compression" | Set-Content -Path "$testDir\test1.txt" -Encoding UTF8
+          "Another file with more content to compress. " * 100 | Set-Content -Path "$testDir\test2.txt" -Encoding UTF8
+          
+          # Binary-ish file
+          $bytes = 1..1000 | ForEach-Object { [byte](Get-Random -Minimum 0 -Maximum 256) }
+          [IO.File]::WriteAllBytes("$testDir\test.bin", $bytes)
+          
+          # Subdirectory with files
+          New-Item -ItemType Directory -Path "$testDir\subdir" | Out-Null
+          "File in subdirectory" | Set-Content -Path "$testDir\subdir\nested.txt" -Encoding UTF8
+          
+          # Empty file
+          New-Item -ItemType File -Path "$testDir\empty.txt" | Out-Null
+          
+          # Unicode filename
+          "Unicode content 测试" | Set-Content -Path "$testDir\测试文件.txt" -Encoding UTF8
+          
+          Write-Host "Test files created in $testDir"
+          Get-ChildItem -Recurse $testDir
+
+      - name: Test single file compression (LZMA mode)
+        shell: pwsh
+        run: |
+          $7z = "C:\Program Files\7-Zip\7z.exe"
+          $testFile = "C:\test-data\test1.txt"
+          $outDir = "C:\test-output"
+          if (Test-Path $outDir) { Remove-Item -Recurse -Force $outDir }
+          New-Item -ItemType Directory -Path $outDir | Out-Null
+          
+          & $7z a -t7z -m0=LZMA -mx=9 -md=32m -mfb=128 -mmt=3 -ms=on -mtc=on -mtm=on -mta=on -bb1 -bsp1 "$outDir\test1.7z" "$testFile"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Single file LZMA compression OK"
+
+      - name: Test decompression roundtrip
+        shell: pwsh
+        run: |
+          $7z = "C:\Program Files\7-Zip\7z.exe"
+          $archive = "C:\test-output\test1.7z"
+          $extractDir = "C:\test-extract"
+          if (Test-Path $extractDir) { Remove-Item -Recurse -Force $extractDir }
+          New-Item -ItemType Directory -Path $extractDir | Out-Null
+          
+          & $7z x "$archive" -o"$extractDir" -aoa -mtc=on -mtm=on -mta=on
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          
+          # Verify content
+          $original = Get-Content "C:\test-data\test1.txt" -Raw -Encoding UTF8
+          $extracted = Get-Content "$extractDir\test1.txt" -Raw -Encoding UTF8
+          if ($original -ne $extracted) {
+            Write-Error "Content mismatch after roundtrip!"
+            exit 1
+          }
+          Write-Host "Decompression roundtrip OK"
+
+      - name: Test folder compression (ZIP mode)
+        shell: pwsh
+        run: |
+          $7z = "C:\Program Files\7-Zip\7z.exe"
+          $source = "C:\test-data"
+          $outDir = "C:\test-output"
+          & $7z a -tzip -mx=5 -mmt=3 -mtc=on -mtm=on -mta=on "$outDir\folder.zip" "$source\*"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Folder ZIP compression OK"
+
+      - name: Test ZIP decompression
+        shell: pwsh
+        run: |
+          $7z = "C:\Program Files\7-Zip\7z.exe"
+          $archive = "C:\test-output\folder.zip"
+          $extractDir = "C:\test-extract-zip"
+          if (Test-Path $extractDir) { Remove-Item -Recurse -Force $extractDir }
+          New-Item -ItemType Directory -Path $extractDir | Out-Null
+          
+          & $7z x "$archive" -o"$extractDir" -aoa
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          
+          if (-not (Test-Path "$extractDir\subdir\nested.txt")) {
+            Write-Error "Nested file missing after ZIP extraction!"
+            exit 1
+          }
+          Write-Host "ZIP decompression OK"
+
+      - name: Test archive listing (7z l)
+        shell: pwsh
+        run: |
+          $7z = "C:\Program Files\7-Zip\7z.exe"
+          $archive = "C:\test-output\test1.7z"
+          $output = & $7z l "$archive"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($output -notmatch "test1\.txt") {
+            Write-Error "Listing missing expected file!"
+            exit 1
+          }
+          Write-Host "Archive listing OK"
+
+      - name: Test archive integrity (7z t)
+        shell: pwsh
+        run: |
+          $7z = "C:\Program Files\7-Zip\7z.exe"
+          $archive = "C:\test-output\test1.7z"
+          & $7z t "$archive"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Integrity test failed!"
+            exit 1
+          }
+          Write-Host "Integrity test OK"
+
+      - name: Test PPMd mode - text files
+        shell: pwsh
+        run: |
+          $7z = "C:\Program Files\7-Zip\7z.exe"
+          $source = "C:\test-data\test2.txt"
+          $outDir = "C:\test-output"
+          & $7z a -t7z -m0=PPMd:mem=256m:o=32 -mmt=3 -ms=on -mtc=on -mtm=on -mta=on "$outDir\test_ppmd.7z" "$source"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "PPMd compression OK"
+
+      - name: Test fast mode (LZMA mx=1)
+        shell: pwsh
+        run: |
+          $7z = "C:\Program Files\7-Zip\7z.exe"
+          $source = "C:\test-data\test.bin"
+          $outDir = "C:\test-output"
+          & $7z a -t7z -mx=1 -md=16m -mmt=3 -ms=on -mtc=on -mtm=on -mta=on "$outDir\test_fast.7z" "$source"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Fast compression OK"
+
+      - name: Test unicode filename handling
+        shell: pwsh
+        run: |
+          $7z = "C:\Program Files\7-Zip\7z.exe"
+          $source = "C:\test-data\测试文件.txt"
+          $outDir = "C:\test-output"
+          & $7z a -t7z -mx=5 -mmt=3 -mtc=on -mtm=on -mta=on "$outDir\unicode_test.7z" "$source"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          
+          $extractDir = "C:\test-extract-unicode"
+          if (Test-Path $extractDir) { Remove-Item -Recurse -Force $extractDir }
+          New-Item -ItemType Directory -Path $extractDir | Out-Null
+          & $7z x "$outDir\unicode_test.7z" -o"$extractDir" -aoa
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Unicode filename handling OK"
+
+      - name: Cleanup
+        if: always()
+        shell: pwsh
+        run: |
+          $dirs = "C:\test-data", "C:\test-output", "C:\test-extract", "C:\test-extract-zip", "C:\test-extract-unicode"
+          foreach ($d in $dirs) {
+            if (Test-Path $d) { Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue }
+          }
+
+      - name: Notify on failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `🚨 Nightly test failed: ${context.runId}`,
+              body: `Nightly workflow run failed.\n\nRun: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}\n\nPlease investigate.`,
+              labels: ['bug', 'nightly-failure']
+            })
