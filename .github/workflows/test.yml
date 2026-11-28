@@ -133,7 +133,7 @@ jobs:
         run: |
           $7z = "C:\Program Files\7-Zip\7z.exe"
           $archive = "C:\test-output\test1.7z"
-          $output = & $7z l "$archive"
+          $output = & $7z l "$archive" | Out-String
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($output -notmatch "test1\.txt") {
             Write-Error "Listing missing expected file!"
