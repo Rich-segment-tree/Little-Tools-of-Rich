@@ -64,7 +64,9 @@ jobs:
           }
           
           # Create a simple README for the release
-          $readme = "# 7z-compress-guideline v${{ steps.version.outputs.version }}
+          $version = "${{ steps.version.outputs.version }}"
+          $readme = @"
+# 7z-compress-guideline v$version
 
 7-Zip 压缩参数参考批处理脚本
 
@@ -82,7 +84,7 @@ jobs:
 
 - Windows
 - 7-Zip (安装在默认路径 C:\Program Files\7-Zip\7z.exe，或在脚本中修改 SevenZip 变量)
-"
+"@
           $readme | Set-Content -Path "$releaseDir\README.md" -Encoding UTF8
 
       - name: Create Release
