@@ -64,14 +64,13 @@ jobs:
           }
           
           # Create a simple README for the release
-          @"
-# 7z-compress-guideline v${{ steps.version.outputs.version }}
+          $readme = "# 7z-compress-guideline v${{ steps.version.outputs.version }}
 
 7-Zip 压缩参数参考批处理脚本
 
 ## 使用方法
 
-将要压缩的文件/文件夹拖拽到 `7z-compress-guideline.bat` 上，或在命令行中传入路径参数。
+将要压缩的文件/文件夹拖拽到 7z-compress-guideline.bat 上，或在命令行中传入路径参数。
 
 脚本会交互式询问：
 1. 压缩方式（LZMA/PPMd/快速/ZIP/自定义）
@@ -82,9 +81,9 @@ jobs:
 ## 系统要求
 
 - Windows
-- 7-Zip (安装在默认路径 `C:\Program Files\7-Zip\7z.exe`，或在脚本中修改 `SevenZip` 变量)
-
-"@ | Set-Content -Path "$releaseDir\README.md" -Encoding UTF8
+- 7-Zip (安装在默认路径 C:\Program Files\7-Zip\7z.exe，或在脚本中修改 SevenZip 变量)
+"
+          $readme | Set-Content -Path "$releaseDir\README.md" -Encoding UTF8
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
