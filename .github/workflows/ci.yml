@@ -53,7 +53,7 @@ jobs:
           foreach ($file in $batFiles) {
             $content = Get-Content -Path $file.FullName -Raw -Encoding Default
             if ($content -notmatch 'set\s+"SevenZip\s*=') {
-              Write-Warning "[$($file.Name)] Missing 'set \"SevenZip=' variable"
+              Write-Warning "[$($file.Name)] Missing 'set SevenZip=' variable"
             }
             if ($content -notmatch 'chcp\s+936') {
               Write-Warning "[$($file.Name)] Missing 'chcp 936' for Chinese encoding"
