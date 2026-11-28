@@ -1,0 +1,86 @@
+name: CI - Lint & Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-validate:
+    name: Lint & Validate
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check BAT files encoding (ANSI/CP936 + CRLF)
+        shell: pwsh
+        run: |
+          $batFiles = Get-ChildItem -Recurse -Filter "*.bat" -File
+          $hasError = $false
+          foreach ($file in $batFiles) {
+            $content = Get-Content -Path $file.FullName -Raw -Encoding Default
+            $bytes = [System.Text.Encoding]::Default.GetBytes($content)
+            
+            # Check for LF without CR (Unix line endings)
+            if ($content -match "`n") {
+              if (-not ($content -match "`r`n")) {
+                Write-Error "[$($file.Name)] Contains LF without CR (Unix line endings). Must use CRLF."
+                $hasError = $true
+              }
+            }
+            
+            # Check for non-ASCII characters that might indicate wrong encoding
+            # ANSI/CP936 should handle Chinese characters correctly
+            try {
+              $decoded = [System.Text.Encoding]::GetEncoding(936).GetString($bytes)
+              if ($decoded -ne $content) {
+                Write-Warning "[$($file.Name)] Content mismatch when re-decoding as CP936"
+              }
+            } catch {
+              Write-Error "[$($file.Name)] Failed to decode as CP936/ANSI"
+              $hasError = $true
+            }
+          }
+          if ($hasError) { exit 1 }
+
+      - name: Validate 7z path variable exists in BAT files
+        shell: pwsh
+        run: |
+          $batFiles = Get-ChildItem -Recurse -Filter "*.bat" -File
+          $hasError = $false
+          foreach ($file in $batFiles) {
+            $content = Get-Content -Path $file.FullName -Raw -Encoding Default
+            if ($content -notmatch 'set\s+"SevenZip\s*=') {
+              Write-Warning "[$($file.Name)] Missing 'set \"SevenZip=' variable"
+            }
+            if ($content -notmatch 'chcp\s+936') {
+              Write-Warning "[$($file.Name)] Missing 'chcp 936' for Chinese encoding"
+            }
+          }
+
+      - name: Basic BAT syntax check (no obvious errors)
+        shell: pwsh
+        run: |
+          $batFiles = Get-ChildItem -Recurse -Filter "*.bat" -File
+          foreach ($file in $batFiles) {
+            $content = Get-Content -Path $file.FullName -Raw -Encoding Default
+            # Check for balanced parentheses in FOR loops and IF blocks
+            $openParens = 0
+            $closeParens = 0
+            foreach ($line in $content -split "`r?`n") {
+              $openParens += [regex]::Matches($line, '\(').Count
+              $closeParens += [regex]::Matches($line, '\)').Count
+            }
+            if ($openParens -ne $closeParens) {
+              Write-Warning "[$($file.Name)] Unbalanced parentheses: $openParens open, $closeParens close"
+            }
+            # Check for basic structure
+            if ($content -notmatch '@echo\s+off') {
+              Write-Warning "[$($file.Name)] Missing '@echo off'"
+            }
+            if ($content -notmatch 'setlocal') {
+              Write-Warning "[$($file.Name)] Missing 'setlocal'"
+            }
+          }
