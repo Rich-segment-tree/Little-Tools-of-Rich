@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Create Release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract version from tag
+        id: version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -match '^v(.+)$') {
+            $version = $matches[1]
+            echo "version=$version" >> $env:GITHUB_OUTPUT
+            echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Error "Tag does not match v* pattern: $tag"
+            exit 1
+          }
+
+      - name: Generate changelog
+        id: changelog
+        uses: mikepenz/release-changelog-builder-action@v4
+        with:
+          configuration: |
+            categories:
+              - title: "🚀 Features"
+                labels: ["feat", "feature"]
+              - title: "🐛 Bug Fixes"
+                labels: ["fix", "bug"]
+              - title: "📦 Dependencies"
+                labels: ["deps", "dependencies"]
+              - title: "🔧 Maintenance"
+                labels: ["chore", "maintenance", "refactor", "ci", "docs", "style", "test"]
+            template: |
+              {{CHANGELOG}}
+
+      - name: Prepare release artifacts
+        shell: pwsh
+        run: |
+          $releaseDir = "release-artifacts"
+          if (Test-Path $releaseDir) { Remove-Item -Recurse -Force $releaseDir }
+          New-Item -ItemType Directory -Path $releaseDir | Out-Null
+          
+          # Copy the main bat file
+          $batFile = "7z-compress-guideline\7z-compress-guideline.bat"
+          if (Test-Path $batFile) {
+            Copy-Item $batFile -Destination "$releaseDir\7z-compress-guideline.bat"
+            Write-Host "Copied $batFile"
+          }
+          
+          # Create a simple README for the release
+          @"
+# 7z-compress-guideline v${{ steps.version.outputs.version }}
+
+7-Zip 压缩参数参考批处理脚本
+
+## 使用方法
+
+将要压缩的文件/文件夹拖拽到 `7z-compress-guideline.bat` 上，或在命令行中传入路径参数。
+
+脚本会交互式询问：
+1. 压缩方式（LZMA/PPMd/快速/ZIP/自定义）
+2. 实体压缩（solid）开关
+3. 压缩后是否删除源文件
+4. 输出进度显示级别
+
+## 系统要求
+
+- Windows
+- 7-Zip (安装在默认路径 `C:\Program Files\7-Zip\7z.exe`，或在脚本中修改 `SevenZip` 变量)
+
+"@ | Set-Content -Path "$releaseDir\README.md" -Encoding UTF8
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Release ${{ steps.version.outputs.tag }}
+          body: ${{ steps.changelog.outputs.changelog }}
+          files: |
+            release-artifacts/*
+          draft: false
+          prerelease: false
+          generate_release_notes: false
