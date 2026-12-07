@@ -85,7 +85,7 @@ jobs:
           Add-Content -Path $readmePath -Value "- 7-Zip (安装在默认路径 C:\Program Files\7-Zip\7z.exe，或在脚本中修改 SevenZip 变量)" -Encoding UTF8
 
       - name: Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: Release ${{ steps.version.outputs.tag }}
